@@ -31,6 +31,11 @@ jobs:
             dotnet run -c Release --no-build --project src/Evenup -- report "$f" -o "site/$name.html" --no-color
           done
           cp site/lisbon-trip.html site/index.html
+      - name: Add link preview tags
+        run: |
+          sed -i -e '0,/<title>/{/<title>/r .github/og.html' -e '}' site/index.html
+          grep -q 'og:image' site/index.html
+          cp docs/og.jpg site/og.jpg
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
