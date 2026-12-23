@@ -33,7 +33,7 @@ jobs:
           cp site/lisbon-trip.html site/index.html
       - name: Add link preview tags
         run: |
-          sed -i -e '0,/<title>/{/<title>/r .github/og.html' -e '}' site/index.html
+          python3 -c "import pathlib; p = pathlib.Path('site/index.html'); s = p.read_text('utf-8'); p.write_text(s.replace('</title>', '</title>' + pathlib.Path('.github/og.html').read_text('utf-8'), 1), 'utf-8')"
           grep -q 'og:image' site/index.html
           cp docs/og.jpg site/og.jpg
       - uses: actions/upload-pages-artifact@v3
