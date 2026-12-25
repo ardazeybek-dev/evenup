@@ -151,6 +151,8 @@ module Engine =
             let sum = xs |> List.sumBy snd
             if sum <> e.Amount then
                 Error(sprintf "payers cover %s but the expense is %s" (Money.format e.Currency sum) (Money.format e.Currency e.Amount))
+            elif xs |> List.exists (fun (_, v) -> v <> 0L && sign v <> sign e.Amount) then
+                Error "paid amounts must all have the same sign as the total"
             else
                 noDuplicates "payers" (List.map fst xs) |> Result.map (fun _ -> xs)
 
@@ -163,9 +165,11 @@ module Engine =
             match ledger.Rates.TryFind currency with
             | None -> Error(sprintf "no exchange rate for %s — add 'rate %s <value in %s>'" currency currency ledger.Base)
             | Some rate ->
-                let baseTotal = Money.convert currency ledger.Base rate total
-                let alloc = Money.allocateBy baseTotal (parts |> List.map snd |> Array.ofList)
-                Ok(baseTotal, List.zip (List.map fst parts) (List.ofArray alloc))
+                match Money.convert currency ledger.Base rate total with
+                | None -> Error(sprintf "%s is too large once converted to %s" (Money.format currency total) ledger.Base)
+                | Some baseTotal ->
+                    let alloc = Money.allocateBy baseTotal (parts |> List.map snd |> Array.ofList)
+                    Ok(baseTotal, List.zip (List.map fst parts) (List.ofArray alloc))
 
     let private namesIn (entry: Entry) =
         match entry with

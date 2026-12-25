@@ -30,7 +30,7 @@ people alice bob carol        # declared members (typos become errors)
 
 - **date**: optional, `yyyy-MM-dd`.
 - **title**: optional, in double quotes.
-- **amount**: uses a dot for decimals, and `_` can group thousands (`1_140.50`). It can't have more decimals than the currency has: `12.345 EUR` is an error and `100.5 JPY` is an error. A negative amount is a refund.
+- **amount**: uses a dot for decimals, and `_` can group thousands (`1_140.50`). It can't have more decimals than the currency has: `12.345 EUR` is an error and `100.5 JPY` is an error. A negative amount is a refund. When several people paid, their amounts all have the sign of the total.
 - **CODE**: an optional three-letter currency. When given, the ledger needs a `rate` for it.
 
 ### Payers

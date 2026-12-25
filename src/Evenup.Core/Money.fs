@@ -14,6 +14,7 @@ module Money =
     let private exponents =
         dict [
             "JPY", 0; "KRW", 0; "VND", 0; "CLP", 0; "ISK", 0; "UGX", 0; "PYG", 0
+            "XOF", 0; "XAF", 0; "XPF", 0; "RWF", 0; "BIF", 0; "DJF", 0; "GNF", 0; "KMF", 0; "VUV", 0
             "BHD", 3; "KWD", 3; "OMR", 3; "JOD", 3; "TND", 3; "IQD", 3; "LYD", 3
         ]
 
@@ -70,10 +71,16 @@ module Money =
 
     /// Converts minor units of one currency into another using `rate`
     /// (1 unit of `fromCode` = `rate` units of `toCode`). Banker's rounding.
+    /// None when the result is beyond the largest amount the parser accepts.
     let convert (fromCode: string) (toCode: string) (rate: decimal) (minor: int64) =
         let major = decimal minor / decimal (pow10 (exponent fromCode))
-        let target = major * rate * decimal (pow10 (exponent toCode))
-        int64 (Math.Round(target, MidpointRounding.ToEven))
+        let limit = 900_000_000_000_000m
+        if major <> 0m && rate > limit / abs major then
+            None
+        else
+            let target = major * rate * decimal (pow10 (exponent toCode))
+            if abs target > limit then None
+            else Some(int64 (Math.Round(target, MidpointRounding.ToEven)))
 
     /// Turns a decimal weight such as 1.5 or 33.33 into an exact integer weight.
     let weightOf (d: decimal) : Result<BigInteger, string> =

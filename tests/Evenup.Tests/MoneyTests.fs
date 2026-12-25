@@ -50,11 +50,11 @@ let ``parsing and formatting ignore the machine culture`` () =
 [<Fact>]
 let ``converts with banker's rounding`` () =
     // 10.00 USD * 0.92 = 9.20 EUR
-    Assert.Equal(920L, Money.convert "USD" "EUR" 0.92m 1000L)
+    Assert.Equal(Some 920L, Money.convert "USD" "EUR" 0.92m 1000L)
     // 1 JPY = 0.0061 EUR; 1500 JPY = 9.15 EUR
-    Assert.Equal(915L, Money.convert "JPY" "EUR" 0.0061m 1500L)
+    Assert.Equal(Some 915L, Money.convert "JPY" "EUR" 0.0061m 1500L)
     // 0.125 → 0.12 (round half to even)
-    Assert.Equal(12L, Money.convert "USD" "EUR" 0.5m 25L)
+    Assert.Equal(Some 12L, Money.convert "USD" "EUR" 0.5m 25L)
 
 [<Fact>]
 let ``allocate splits 100 cents three ways without losing a cent`` () =

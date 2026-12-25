@@ -86,6 +86,24 @@ let ``split rules are validated`` () =
     Assert.Contains("appears twice", (analyzeErrors "people a b\na paid 10 for a a").Head.Message)
 
 [<Fact>]
+let ``payers must all have the sign of the total`` () =
+    let foreign = "currency EUR\nrate USD 1\npeople a b\na:15 b:-5 paid 10 USD"
+    Assert.Contains("same sign", (analyzeErrors foreign).Head.Message)
+    Assert.Contains("same sign", (analyzeErrors "people a b\na:15 b:-5 paid 10").Head.Message)
+    Assert.Equal(-500L, (net (analyze "people a b\na:-15 b:-5 paid -20"))["a"])
+
+[<Fact>]
+let ``a conversion that does not fit is an error, not a crash`` () =
+    let text = "currency EUR\nrate USD 900000000000\npeople a b\na paid 1_000_000_000 USD"
+    Assert.Contains("too large", (analyzeErrors text).Head.Message)
+
+[<Fact>]
+let ``CFA and CFP francs have no cents`` () =
+    let a = analyze "currency XOF\npeople a b c\na paid 1000\n"
+    Assert.Equal(666L, (net a)["a"]) // paid 1000, share 334
+    Assert.Equal("1,000 XPF", Money.format "XPF" 1000L)
+
+[<Fact>]
 let ``people are inferred when not declared`` () =
     let a = analyze "alice paid 30 for bob carol\n"
     Assert.Equal<Person list>([ "alice"; "bob"; "carol" ], a.People)
