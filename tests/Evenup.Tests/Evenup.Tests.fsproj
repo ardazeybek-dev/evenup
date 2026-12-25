@@ -11,6 +11,8 @@
     <Compile Include="EngineTests.fs" />
     <Compile Include="SettleTests.fs" />
     <Compile Include="ReportTests.fs" />
+    <Compile Include="DecodingTests.fs" />
+    <Compile Include="CliTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Evenup.Core\Evenup.Core.fsproj" />
+    <ProjectReference Include="..\..\src\Evenup\Evenup.fsproj" />
   </ItemGroup>
 
 </Project>

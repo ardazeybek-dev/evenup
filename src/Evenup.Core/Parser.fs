@@ -308,7 +308,7 @@ module Parser =
               Pending = None
               PendingLine = 0 }
         let diags = ResizeArray<Diagnostic>()
-        let lines = text.Replace("\r\n", "\n").Split '\n'
+        let lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split '\n'
         lines
         |> Array.iteri (fun idx line ->
             let lineNo = idx + 1
