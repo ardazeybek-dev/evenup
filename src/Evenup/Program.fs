@@ -33,18 +33,38 @@ type private Args =
 
 let private parseArgs (argv: string list) =
     let valued = set [ "--format"; "--exact-limit"; "-o"; "--output"; "--host"; "--port" ]
+    let switches = set [ "--greedy"; "--no-color"; "-h"; "--help"; "-v"; "--version" ]
     let rec go (acc: Args) =
         function
         | [] -> Ok { acc with Positional = List.rev acc.Positional }
         | flag :: value :: rest when valued.Contains flag -> go { acc with Flags = acc.Flags.Add(flag, value) } rest
         | flag :: [] when valued.Contains flag -> Error(sprintf "%s needs a value" flag)
-        | flag :: rest when flag.StartsWith "-" && flag <> "-" -> go { acc with Flags = acc.Flags.Add(flag, "") } rest
+        | flag :: _ when flag.StartsWith "-" && flag <> "-" && not (switches.Contains flag) ->
+            Error(sprintf "unknown option %s — try evenup --help" flag)
+        | flag :: rest when switches.Contains flag -> go { acc with Flags = acc.Flags.Add(flag, "") } rest
         | value :: rest -> go { acc with Positional = value :: acc.Positional } rest
     go { Positional = []; Flags = Map.empty } argv
 
 let private readSource (path: string) =
-    if path = "-" then Console.In.ReadToEnd()
-    else File.ReadAllText path
+    if path <> "-" then
+        Decoding.decode (File.ReadAllBytes path)
+    elif Console.IsInputRedirected then
+        // Console.In would decode piped bytes with the console's own code page.
+        use input = Console.OpenStandardInput()
+        use buffer = new MemoryStream()
+        input.CopyTo buffer
+        Decoding.decode (buffer.ToArray())
+    else
+        Console.In.ReadToEnd()
+
+/// Value of a numeric option, the fallback when it is absent, or what is wrong with it.
+let private intOption (args: Args) (name: string) (low: int) (high: int) (fallback: int) =
+    match args.Flags.TryFind name with
+    | None -> Ok fallback
+    | Some text ->
+        match Int32.TryParse text with
+        | true, n when n >= low && n <= high -> Ok n
+        | _ -> Error(sprintf "%s expects a number from %d to %d, got '%s'" name low high text)
 
 let private fail (msg: string) =
     eprintfn "%s %s" (red (bold "error:")) msg
@@ -54,16 +74,15 @@ let private withLedger (args: Args) (settings: Config.Settings) (action: string 
     match args.Positional with
     | [ _; path ] when path <> "-" && not (File.Exists path) -> fail (sprintf "no such file: %s" path)
     | [ _; path ] ->
-        let source = readSource path
-        let limit =
-            match args.Flags.TryFind "--exact-limit" |> Option.map Int32.TryParse with
-            | Some(true, n) -> n |> max 0 |> min Config.MaxExactLimit
-            | _ -> settings.ExactLimit
-        match Server.run limit (args.Flags.ContainsKey "--greedy") source with
-        | Server.Settled(a, plan) -> action path a plan
-        | Server.Invalid ds ->
-            printDiagnostics (if path = "-" then "<stdin>" else path) source ds
-            1
+        match intOption args "--exact-limit" 0 Config.MaxExactLimit settings.ExactLimit with
+        | Error e -> fail e
+        | Ok limit ->
+            let source = readSource path
+            match Server.run limit (args.Flags.ContainsKey "--greedy") source with
+            | Server.Settled(a, plan) -> action path a plan
+            | Server.Invalid ds ->
+                printDiagnostics (if path = "-" then "<stdin>" else path) source ds
+                1
     | _ -> fail "expected exactly one ledger file (use - for stdin)"
 
 let private settle args settings =
@@ -157,15 +176,13 @@ let main argv =
                 | "example" | "examples" -> example args
                 | "init" -> init args
                 | "serve" ->
-                    let settings =
-                        { settings with
-                            Host = args.Flags.TryFind "--host" |> Option.defaultValue settings.Host
-                            Port =
-                                match args.Flags.TryFind "--port" |> Option.map Int32.TryParse with
-                                | Some(true, p) -> p
-                                | _ -> settings.Port }
-                    Server.start settings
-                    0
+                    match intOption args "--port" 0 65535 settings.Port with
+                    | Error e -> fail e
+                    | Ok port ->
+                        let host = args.Flags.TryFind "--host" |> Option.defaultValue settings.Host
+                        Server.start { settings with Host = host; Port = port }
+                        0
                 | other -> fail (sprintf "unknown command '%s' — try evenup --help" other)
-            with :? IOException as e ->
-                fail e.Message
+            with
+            | :? IOException
+            | :? UnauthorizedAccessException as e -> fail e.Message

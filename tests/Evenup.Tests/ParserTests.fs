@@ -133,6 +133,13 @@ let ``itemized without items is an error`` () =
     Assert.Equal(2, ds.Head.Line)
 
 [<Fact>]
+let ``every line ending starts a new line`` () =
+    for ending in [ "\n"; "\r\n"; "\r" ] do
+        let l = parseOk (String.concat ending [ "group Trip"; "people a b"; "a paid 10"; "" ])
+        Assert.Equal("Trip", l.Name)
+        Assert.Equal(1, l.Entries.Length)
+
+[<Fact>]
 let ``unicode names are allowed`` () =
     let l = parseOk "people ayşe zoë İlker\nayşe paid 10\n"
     Assert.Equal<Person list>([ "ayşe"; "zoë"; "İlker" ], l.People)
